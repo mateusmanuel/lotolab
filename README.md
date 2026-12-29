@@ -13,6 +13,7 @@ Aplicação web em **Next.js + TypeScript** (100% estática, pronta para **GitHu
 - Análise exclusiva do **Mês da Sorte** no Dia de Sorte (gráfico, tabela de frequência/atraso e seleção no gerador)
 - Gerador com perfil equilibrado padrão, 8 pesos estatísticos configuráveis, janela recente, simulações (1.000 a 25.000), filtros de paridade/repetição e controle de diversidade
 - Exportação CSV do histórico completo
+- **PWA instalável (Android, iOS e Desktop)** com ícones próprios, atalhos para as três loterias e **funcionamento offline** via Service Worker (`public/sw.js`)
 
 ## Como os dados funcionam no GitHub Pages
 Como o GitHub Pages hospeda apenas arquivos estáticos, o projeto combina duas camadas:

@@ -17,10 +17,12 @@ import {
   Flame,
   Info,
   RefreshCw,
+  Smartphone,
   Sparkles,
   Target,
   TrendingUp,
   Trophy,
+  WifiOff,
 } from "lucide-react";
 import {
   Bar,
@@ -53,6 +55,13 @@ import {
 
 type TabId = "visao-geral" | "estatisticas" | "frequencia" | "gerador" | "historico";
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+}
+
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
 const NAV_ITEMS: { id: TabId; label: string; Icon: typeof BarChart3 }[] = [
   { id: "visao-geral", label: "Visão geral", Icon: BarChart3 },
   { id: "estatisticas", label: "Estatísticas", Icon: TrendingUp },
@@ -82,9 +91,52 @@ export default function Home() {
   const [monthStrategy, setMonthStrategy] = useState<MonthStrategy>("equilibrado");
   const [games, setGames] = useState<GeneratedGame[]>([]);
   const [copied, setCopied] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
 
   const dataRef = useRef(dataByLottery);
   dataRef.current = dataByLottery;
+
+  // Registra Service Worker (PWA), detecta prompt de instalação e monitora status offline
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    setIsOffline(!navigator.onLine);
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    const handleBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+    const handleInstalled = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("appinstalled", handleInstalled);
+
+    if ("serviceWorker" in navigator) {
+      const swUrl = `${BASE_PATH}/sw.js`;
+      const swScope = `${BASE_PATH}/`;
+      navigator.serviceWorker.register(swUrl, { scope: swScope }).catch(() => {
+        // Registro opcional — o app segue funcionando normalmente sem SW.
+      });
+    }
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, []);
+
+  const triggerInstall = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === "accepted") setInstallPrompt(null);
+  };
 
   // Inicializa modalidade a partir do parâmetro de URL (?jogo=diadesorte|megasena|lotofacil)
   useEffect(() => {
@@ -332,8 +384,26 @@ export default function Home() {
             <h1>{pageHeading}</h1>
           </div>
           <div className="top-actions">
-            <span className="source-pill">
-              <span className="live-dot" /> {loading ? "Atualizando" : "Conectado"}
+            {installPrompt && (
+              <button
+                type="button"
+                className="install-button"
+                onClick={triggerInstall}
+                title="Instalar LotoLab como aplicativo"
+              >
+                <Smartphone size={14} /> Instalar app
+              </button>
+            )}
+            <span className={`source-pill ${isOffline ? "offline" : ""}`}>
+              {isOffline ? (
+                <>
+                  <WifiOff size={12} /> Offline (cache)
+                </>
+              ) : (
+                <>
+                  <span className="live-dot" /> {loading ? "Atualizando" : "Conectado"}
+                </>
+              )}
             </span>
             <button
               type="button"
